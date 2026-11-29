@@ -270,6 +270,16 @@ export async function abrirIncidentePorBuscador(page: Page, im: string): Promise
       logger.warn(`abrir ${im}: intento ${intento} falló (${ultimoError}); ${intento < 2 ? "reintentando con menú limpio" : "sin más reintentos"}`);
       // Limpiar el estado antes de reintentar: cerrar pestañas de aplicación.
       await cerrarPestanas(page).catch(() => {});
+      // RECUPERACIÓN SIN REABRIR SESIÓN: si tras cerrar pestañas AÚN queda un
+      // detalle residual pegado (el atasco de las tandas largas, >22 cierres),
+      // cerrarPestanas no lo soltó y el 2º intento volvería a fallar igual. Un
+      // goto al home (index.do, cookies vivas → sin login) bota ese residual de
+      // un tiro y deja el menú accesible. Solo en el reintento final y solo si
+      // de verdad quedó el campo con un folio viejo, para no navegar de más.
+      if (intento < 2) {
+        const residual = await frameBuscadorAbierto(page); // undefined si quedó un detalle lleno
+        if (!residual) await volverAlHome(page);
+      }
       await page.waitForTimeout(1_500);
     }
   }
@@ -494,6 +504,40 @@ async function cerrarPestanas(page: Page): Promise<void> {
   }
   const quedan = await closes.count().catch(() => 0);
   if (quedan > 0) logger.warn(`Quedaron ${quedan} pestañas de HPSM sin cerrar`);
+}
+
+/**
+ * URL del shell de HPSM (index.do). Se lee de process.env con el mismo default
+ * que config.ts, SIN importar config: config.ts hace requireEnv(HPSM_USER/
+ * PASSWORD) a nivel de módulo, y acoplar eso aquí obligaría a todo script que
+ * importe hpsm-incident a tener esas envs. Esta recuperación debe ser autónoma.
+ */
+const HPSM_HOME_URL = process.env.HPSM_URL ?? "https://sm.cnoc.telmexit.com/sm/index.do?lang=en";
+
+/**
+ * Recuperación "volver al home" SIN reabrir sesión. Tras ~22 cierres seguidos
+ * HPSM se degrada y deja una pestaña/detalle residual pegado que `cerrarPestanas`
+ * ya no logra cerrar (visto 2026-11-28: a partir del IM #23 el buscador reportaba
+ * siempre el folio del último cerrado —"val=IMVIEJO"— y "Quedaron 1 pestañas sin
+ * cerrar", y los 7 IMs restantes murieron todos igual). Un `goto(index.do)` reusa
+ * las COOKIES ya cargadas en el contexto → recarga el shell limpio sin login ni
+ * nueva sesión (idéntico a pulsar "Home" en el portal; invisible para el servidor
+ * y para Seguridad). Descarta de un tiro el detalle residual que ni matarOverlays
+ * ni el cierre click-a-click podían soltar, dejando el menú accesible otra vez.
+ *
+ * Es reactiva: solo se llama cuando el buscador NO abrió (atasco real), así que
+ * una tanda que va fina nunca la dispara y no añade lentitud al caso normal.
+ * No lanza: si el goto falla, se deja seguir y el reintento normal decide.
+ */
+async function volverAlHome(page: Page): Promise<void> {
+  try {
+    logger.info("recuperación: volviendo al home de HPSM (index.do) sin reabrir sesión");
+    await page.goto(HPSM_HOME_URL, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    // Dar margen a que el menú del shell se estabilice antes de re-navegarlo.
+    await page.waitForTimeout(2_000);
+  } catch (e) {
+    logger.warn(`recuperación: goto al home falló (${(e as Error).message}); se reintenta igual`);
+  }
 }
 
 async function assertSinTopeDePestanas(page: Page): Promise<void> {
