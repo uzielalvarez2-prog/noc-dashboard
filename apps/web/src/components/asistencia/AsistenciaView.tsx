@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { ResumenPanel } from "./ResumenPanel";
 import { EventoDialog } from "./EventoDialog";
 import { AsistenciaGrid } from "./AsistenciaGrid";
@@ -18,6 +18,14 @@ import {
 
 const GRUPOS = ["Todos", "Matutino", "Vespertino", "CECOR"];
 
+/** Normaliza para buscar sin acentos ni mayúsculas. */
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
 async function fetchData(year: number, month: number): Promise<AsistenciaData> {
   const res = await fetch(`/api/asistencia?year=${year}&month=${month}`);
   if (!res.ok) throw new Error("Error al cargar asistencia");
@@ -30,6 +38,7 @@ export function AsistenciaView() {
   const [year, setYear] = useState(Number(hoyKey().slice(0, 4)));
   const [month, setMonth] = useState(Number(hoyKey().slice(5, 7)) || now.getUTCMonth() + 1);
   const [grupo, setGrupo] = useState("Todos");
+  const [busqueda, setBusqueda] = useState("");
   const [sel, setSel] = useState<{ col: Colaborador; fecha: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -56,10 +65,18 @@ export function AsistenciaView() {
     setYear(y);
   }
 
-  const colaboradores = useMemo(
+  // Lista por turno (base para el panel "Hoy" y la cobertura).
+  const colaboradoresGrupo = useMemo(
     () => (data?.colaboradores ?? []).filter((c) => grupo === "Todos" || c.grupo === grupo),
     [data, grupo],
   );
+
+  // Lista visible en la cuadrícula: turno + búsqueda por nombre.
+  const colaboradores = useMemo(() => {
+    const q = norm(busqueda.trim());
+    if (!q) return colaboradoresGrupo;
+    return colaboradoresGrupo.filter((c) => norm(c.nombre).includes(q));
+  }, [colaboradoresGrupo, busqueda]);
 
   // Eventos indexados por colaborador para pasarlos al grid y al panel Hoy.
   const eventosPorCol = useMemo(() => {
@@ -82,7 +99,7 @@ export function AsistenciaView() {
     const faltas: string[] = [];
     const retardos: string[] = [];
     const avisos: string[] = [];
-    for (const col of colaboradores) {
+    for (const col of colaboradoresGrupo) {
       const evCol = eventosPorCol.get(col.id) ?? [];
       const esp = horarioEsperado(col, hoy, evCol);
       if (esp.trabaja) deben++;
@@ -94,7 +111,7 @@ export function AsistenciaView() {
       }
     }
     return { deben, faltas, retardos, avisos };
-  }, [esMesActual, data, colaboradores, eventosPorCol, hoy]);
+  }, [esMesActual, data, colaboradoresGrupo, eventosPorCol, hoy]);
 
   if (isLoading) {
     return <p className="text-sm text-text-muted">Cargando…</p>;
@@ -119,10 +136,10 @@ export function AsistenciaView() {
 
   return (
     <div className="space-y-6">
-      {/* Controles: mes + grupo */}
-      <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-3 sm:flex-row">
+      {/* Controles: mes · buscador · grupo */}
+      <div className="flex flex-col items-stretch gap-3 rounded-xl border border-border bg-surface px-3 py-3 lg:flex-row lg:items-center">
         {/* Navegador de mes */}
-        <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1">
+        <div className="flex shrink-0 items-center justify-center gap-1 rounded-lg bg-surface-elevated p-1">
           <button
             onClick={() => cambiarMes(-1)}
             className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-accent/15 hover:text-accent"
@@ -142,8 +159,33 @@ export function AsistenciaView() {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Buscador de colaborador (centrado) */}
+        <div className="flex flex-1 justify-center">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar colaborador…"
+              aria-label="Buscar colaborador"
+              className="w-full rounded-lg border border-border bg-surface-elevated py-2 pl-9 pr-9 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+            />
+            {busqueda && (
+              <button
+                onClick={() => setBusqueda("")}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted transition-colors hover:bg-surface hover:text-text-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Segmentado de turnos */}
-        <div className="flex gap-1 rounded-lg bg-surface-elevated p-1">
+        <div className="flex shrink-0 justify-center gap-1 rounded-lg bg-surface-elevated p-1">
           {GRUPOS.map((g) => (
             <button
               key={g}
@@ -162,7 +204,7 @@ export function AsistenciaView() {
 
       {/* Panel Hoy */}
       {resumenHoy && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
           <HoyCard label="Deben estar hoy" value={resumenHoy.deben} tone="accent" />
           <HoyCard
             label="Faltas"
@@ -196,7 +238,13 @@ export function AsistenciaView() {
       />
 
       {/* Resumen por colaborador */}
-      <ResumenPanel resumen={data.resumen} grupoFiltro={grupo} year={year} month={month} />
+      <ResumenPanel
+        resumen={data.resumen}
+        grupoFiltro={grupo}
+        busqueda={busqueda}
+        year={year}
+        month={month}
+      />
 
       {sel && (
         <EventoDialog
@@ -232,7 +280,7 @@ function HoyCard({
   const activo = value > 0;
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-border px-4 py-3.5 transition-colors ${
+      className={`relative overflow-hidden rounded-lg border border-border px-3.5 py-2 transition-colors ${
         activo ? t.wash : "bg-surface"
       }`}
       title={names && names.length ? names.join(", ") : undefined}
@@ -241,19 +289,19 @@ function HoyCard({
         className={`absolute inset-y-0 left-0 w-1 ${activo ? t.bar : "bg-border"}`}
         aria-hidden
       />
-      <div className="pl-2">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-          {label}
-        </div>
-        <div
-          className={`mt-1 text-3xl font-bold tabular-nums ${activo ? t.text : "text-text-primary"}`}
+      <div className="flex items-center gap-2 pl-1.5">
+        <span
+          className={`text-xl font-bold leading-none tabular-nums ${activo ? t.text : "text-text-primary"}`}
         >
           {value}
-        </div>
-        {names && names.length > 0 && (
-          <div className="mt-1 truncate text-[11px] text-text-muted">{names.join(", ")}</div>
-        )}
+        </span>
+        <span className="truncate text-[10px] font-medium uppercase leading-tight tracking-wider text-text-muted">
+          {label}
+        </span>
       </div>
+      {names && names.length > 0 && (
+        <div className="mt-1 truncate pl-1.5 text-[10px] text-text-muted">{names.join(", ")}</div>
+      )}
     </div>
   );
 }

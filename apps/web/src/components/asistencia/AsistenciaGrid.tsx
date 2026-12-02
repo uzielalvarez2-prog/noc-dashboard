@@ -9,7 +9,18 @@ import {
   weekdayOfKey,
   type Colaborador,
   type Evento,
+  type TipoEvento,
 } from "./types";
+
+// Tipos con color propio que vale la pena explicar en la leyenda.
+const LEYENDA: TipoEvento[] = [
+  "FALTA",
+  "RETARDO",
+  "PERMISO",
+  "VACACIONES",
+  "INCAPACIDAD",
+  "AVISO",
+];
 
 interface Props {
   colaboradores: Colaborador[];
@@ -39,16 +50,25 @@ export function AsistenciaGrid({
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface">
-      {/* Cabecera del calendario */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      {/* Cabecera del calendario + leyenda de colores */}
+      <div className="flex flex-col gap-2.5 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <h2 className="text-base font-semibold text-text-primary">Calendario del mes</h2>
-        <span className="hidden text-xs text-text-muted sm:block">
-          Clic en un día para registrar una novedad
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {LEYENDA.map((t) => (
+            <span key={t} className="flex items-center gap-1.5 text-[11px] text-text-muted">
+              <span
+                className={`flex h-4 w-4 items-center justify-center rounded text-[10px] font-semibold ${TIPO_CLASE[t]}`}
+              >
+                {TIPO_ABBR[t]}
+              </span>
+              {TIPO_LABEL[t]}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="border-collapse text-xs">
+        <table className="mx-auto border-collapse text-xs">
           <thead>
             <tr className="bg-surface-elevated">
               <th className="sticky left-0 z-10 min-w-[190px] bg-surface-elevated px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -65,7 +85,7 @@ export function AsistenciaGrid({
                       esHoy
                         ? "bg-accent/15 text-accent"
                         : finde
-                          ? "text-text-disabled"
+                          ? "bg-accent/[0.05] text-text-disabled"
                           : "text-text-muted"
                     }`}
                   >
@@ -99,6 +119,8 @@ export function AsistenciaGrid({
                     const ev = evPorFecha.get(key);
                     const esp = horarioEsperado(col, key, evCol);
                     const esHoy = key === hoy;
+                    const wd = weekdayOfKey(key);
+                    const finde = wd === 0 || wd === 6;
                     let content = "";
                     let clase = "";
                     let title = `${col.nombre} · ${key}`;
@@ -116,7 +138,12 @@ export function AsistenciaGrid({
                       title += " · descanso";
                     }
                     return (
-                      <td key={key} className={`p-1 text-center ${esHoy ? "bg-accent/5" : ""}`}>
+                      <td
+                        key={key}
+                        className={`p-1 text-center ${
+                          esHoy ? "bg-accent/5" : finde ? "bg-accent/[0.03]" : ""
+                        }`}
+                      >
                         <button
                           onClick={() => onCelda(col, key)}
                           className={`flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-semibold transition-all hover:ring-2 hover:ring-accent/60 ${clase} ${
@@ -132,6 +159,16 @@ export function AsistenciaGrid({
                 </tr>
               );
             })}
+            {colaboradores.length === 0 && (
+              <tr className="border-t border-border/60">
+                <td
+                  colSpan={dias.length + 1}
+                  className="px-4 py-8 text-center text-sm text-text-muted"
+                >
+                  Ningún colaborador coincide con la búsqueda.
+                </td>
+              </tr>
+            )}
             {/* Fila de cobertura: cuánta gente debe estar en turno cada día */}
             <tr className="border-t-2 border-border bg-surface-elevated">
               <td className="sticky left-0 z-10 bg-surface-elevated px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">

@@ -8,13 +8,26 @@ import { TIPOS_EVENTO, TIPO_LABEL, MESES, type Resumen } from "./types";
 interface Props {
   resumen: Resumen[];
   grupoFiltro: string;
+  busqueda?: string;
   year: number;
   month: number;
 }
 
+/** Normaliza para buscar sin acentos ni mayúsculas. */
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
 /** Tabla de resumen por colaborador del mes + descarga a Excel. */
-export function ResumenPanel({ resumen, grupoFiltro, year, month }: Props) {
-  const filas = resumen.filter((r) => grupoFiltro === "Todos" || r.grupo === grupoFiltro);
+export function ResumenPanel({ resumen, grupoFiltro, busqueda = "", year, month }: Props) {
+  const q = norm(busqueda.trim());
+  const filas = resumen.filter(
+    (r) =>
+      (grupoFiltro === "Todos" || r.grupo === grupoFiltro) && (!q || norm(r.nombre).includes(q)),
+  );
 
   function exportar() {
     const headers = [
@@ -95,7 +108,7 @@ export function ResumenPanel({ resumen, grupoFiltro, year, month }: Props) {
                   colSpan={TIPOS_EVENTO.length + 1}
                   className="px-3 py-6 text-center text-sm text-text-muted"
                 >
-                  No hay colaboradores en este grupo.
+                  {q ? "Ningún colaborador coincide con la búsqueda." : "No hay colaboradores en este grupo."}
                 </td>
               </tr>
             )}
