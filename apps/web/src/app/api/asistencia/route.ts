@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const session = getSessionFromRequest(req);
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (!canAccessAsistencia(session.role)) {
+  if (!canAccessAsistencia(session.role, session.email)) {
     return NextResponse.json({ error: "Sin permiso" }, { status: 403 });
   }
 

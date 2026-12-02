@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 function requireAdmin(req: NextRequest) {
   const session = getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
-  if (!canAccessAsistencia(session.role)) {
+  if (!canAccessAsistencia(session.role, session.email)) {
     return { error: NextResponse.json({ error: "Sin permiso" }, { status: 403 }) };
   }
   return { session };

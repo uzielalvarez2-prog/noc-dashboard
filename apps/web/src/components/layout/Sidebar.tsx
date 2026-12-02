@@ -52,12 +52,16 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
   const [role, setRole] = useState<string | undefined>();
+  const [email, setEmail] = useState<string | undefined>();
   const { theme, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((d) => setRole(d.role))
+      .then((d) => {
+        setRole(d.role);
+        setEmail(d.email);
+      })
       .catch(() => {});
   }, []);
 
@@ -68,7 +72,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       (!("caseSanJuanOnly" in item) || !item.caseSanJuanOnly || canVerCaseSanJuan(role)) &&
       (!item.settingsOnly || canAccessSettings(role)) &&
       (!("monitoringOnly" in item) || !item.monitoringOnly || canAccessMonitoring(role)) &&
-      (!("asistenciaOnly" in item) || !item.asistenciaOnly || canAccessAsistencia(role)) &&
+      (!("asistenciaOnly" in item) || !item.asistenciaOnly || canAccessAsistencia(role, email)) &&
       (!("cerrarIncidentesOnly" in item) || !item.cerrarIncidentesOnly || canCerrarIncidentes(role))
   );
 

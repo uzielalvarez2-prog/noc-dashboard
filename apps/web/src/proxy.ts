@@ -58,10 +58,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // Asistencia (página y API) — solo ADMIN
+  // Asistencia (página y API) — ADMIN + supervisores designados (por correo)
   const isAsistenciaArea =
     pathname.startsWith("/asistencia") || pathname.startsWith("/api/asistencia");
-  if (isAsistenciaArea && !canAccessAsistencia(session.role)) {
+  if (isAsistenciaArea && !canAccessAsistencia(session.role, session.email)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Sin permiso" }, { status: 403 });
     }

@@ -103,12 +103,28 @@ export function isRolCase(role: string | undefined): boolean {
 }
 
 /**
- * Control de asistencia del equipo (página /asistencia + su API). ADMIN estricto:
- * es información personal del equipo (faltas, permisos, incapacidades) y solo el
- * administrador la lleva.
+ * Correos con acceso explícito a Asistencia además de ADMIN. Son supervisores
+ * designados a mano (NO todos los SUPERVISOR): el acceso se concede por persona,
+ * no por rol, porque es información personal del equipo. En minúsculas.
  */
-export function canAccessAsistencia(role: string | undefined): boolean {
-  return role === "ADMIN";
+export const ASISTENCIA_EMAILS_EXTRA: readonly string[] = [
+  "plicea@uninet.com.mx", // Pablo Licea
+  "rrojas@uninet.com.mx", // Joaquín Rojas
+];
+
+/**
+ * Control de asistencia del equipo (página /asistencia + su API). ADMIN siempre;
+ * además, los correos de ASISTENCIA_EMAILS_EXTRA (supervisores designados). Es
+ * información personal del equipo (faltas, permisos, incapacidades), por eso el
+ * acceso extra se da por usuario y no abriéndolo al rol SUPERVISOR completo.
+ */
+export function canAccessAsistencia(
+  role: string | undefined,
+  email?: string | undefined,
+): boolean {
+  if (role === "ADMIN") return true;
+  if (email && ASISTENCIA_EMAILS_EXTRA.includes(email.toLowerCase())) return true;
+  return false;
 }
 
 export function isValidRole(role: string): role is Role {

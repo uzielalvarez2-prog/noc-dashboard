@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AsistenciaPage() {
   const session = await getServerSession();
-  if (!session || !canAccessAsistencia(session.role)) {
+  if (!session || !canAccessAsistencia(session.role, session.email)) {
     redirect("/");
   }
 
