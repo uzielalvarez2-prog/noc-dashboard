@@ -120,35 +120,38 @@ export function AsistenciaView() {
   return (
     <div className="space-y-6">
       {/* Controles: mes + grupo */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-3 sm:flex-row">
+        {/* Navegador de mes */}
+        <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1">
           <button
             onClick={() => cambiarMes(-1)}
-            className="rounded-md border border-border p-1.5 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
+            className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-accent/15 hover:text-accent"
             aria-label="Mes anterior"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="min-w-[160px] text-center text-base font-semibold text-text-primary">
-            {MESES[month - 1]} {year}
+          <span className="min-w-[150px] select-none text-center text-base font-semibold tracking-wide">
+            <span className="text-accent">{MESES[month - 1]}</span>{" "}
+            <span className="text-text-muted">{year}</span>
           </span>
           <button
             onClick={() => cambiarMes(1)}
-            className="rounded-md border border-border p-1.5 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
+            className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-accent/15 hover:text-accent"
             aria-label="Mes siguiente"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex gap-1 rounded-lg border border-border p-1">
+        {/* Segmentado de turnos */}
+        <div className="flex gap-1 rounded-lg bg-surface-elevated p-1">
           {GRUPOS.map((g) => (
             <button
               key={g}
               onClick={() => setGrupo(g)}
-              className={`rounded-md px-3 py-1 text-sm font-medium transition-colors ${
+              className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 grupo === g
-                  ? "bg-accent/10 text-accent"
-                  : "text-text-muted hover:bg-surface-elevated hover:text-text-primary"
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-text-muted hover:bg-surface hover:text-text-primary"
               }`}
             >
               {g}
@@ -220,20 +223,36 @@ function HoyCard({
   tone: "accent" | "critical" | "warning" | "info";
   names?: string[];
 }) {
-  const color = {
-    accent: "text-accent",
-    critical: "text-critical",
-    warning: "text-warning",
-    info: "text-info",
+  const t = {
+    accent: { text: "text-accent", bar: "bg-accent", wash: "bg-accent/[0.06]" },
+    critical: { text: "text-critical", bar: "bg-critical", wash: "bg-critical/[0.06]" },
+    warning: { text: "text-warning", bar: "bg-warning", wash: "bg-warning/[0.06]" },
+    info: { text: "text-info", bar: "bg-info", wash: "bg-info/[0.06]" },
   }[tone];
+  const activo = value > 0;
   return (
     <div
-      className="rounded-lg border border-border bg-surface px-4 py-3"
+      className={`relative overflow-hidden rounded-xl border border-border px-4 py-3.5 transition-colors ${
+        activo ? t.wash : "bg-surface"
+      }`}
       title={names && names.length ? names.join(", ") : undefined}
     >
-      <div className="text-xs text-text-muted">{label}</div>
-      <div className={`text-3xl font-bold ${value > 0 ? color : "text-text-primary"}`}>
-        {value}
+      <span
+        className={`absolute inset-y-0 left-0 w-1 ${activo ? t.bar : "bg-border"}`}
+        aria-hidden
+      />
+      <div className="pl-2">
+        <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+          {label}
+        </div>
+        <div
+          className={`mt-1 text-3xl font-bold tabular-nums ${activo ? t.text : "text-text-primary"}`}
+        >
+          {value}
+        </div>
+        {names && names.length > 0 && (
+          <div className="mt-1 truncate text-[11px] text-text-muted">{names.join(", ")}</div>
+        )}
       </div>
     </div>
   );
