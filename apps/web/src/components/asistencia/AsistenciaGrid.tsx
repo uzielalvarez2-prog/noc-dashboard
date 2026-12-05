@@ -30,6 +30,7 @@ interface Props {
   cobertura: Record<string, number>;
   hoy: string;
   onCelda: (col: Colaborador, fecha: string) => void;
+  onColaborador: (col: Colaborador) => void; // clic en el nombre → editar horario
 }
 
 /**
@@ -46,6 +47,7 @@ export function AsistenciaGrid({
   cobertura,
   hoy,
   onCelda,
+  onColaborador,
 }: Props) {
   const diaNum = (key: string) => Number(key.slice(8, 10));
 
@@ -110,11 +112,14 @@ export function AsistenciaGrid({
                   key={col.id}
                   className="border-t border-border/60 odd:bg-surface even:bg-surface-elevated"
                 >
-                  <td
-                    className="sticky left-0 z-10 min-w-[190px] max-w-[190px] truncate bg-inherit px-4 py-1.5 font-medium text-text-primary"
-                    title={`${col.nombre} · ${col.grupo}`}
-                  >
-                    {col.nombre}
+                  <td className="sticky left-0 z-10 min-w-[190px] max-w-[190px] bg-inherit px-4 py-1.5">
+                    <button
+                      onClick={() => onColaborador(col)}
+                      className="block w-full truncate text-left font-medium text-text-primary transition-colors hover:text-accent"
+                      title={`${col.nombre} · ${col.grupo} · clic para editar horario`}
+                    >
+                      {col.nombre}
+                    </button>
                   </td>
                   {dias.map((key) => {
                     const ev = evPorFecha.get(key);

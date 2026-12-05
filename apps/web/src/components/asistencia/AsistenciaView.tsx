@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { ResumenPanel } from "./ResumenPanel";
 import { EventoDialog } from "./EventoDialog";
+import { HorarioDialog } from "./HorarioDialog";
 import { AsistenciaGrid } from "./AsistenciaGrid";
 import { GuardiasView } from "./GuardiasView";
 import {
@@ -43,6 +44,7 @@ export function AsistenciaView() {
   const [grupo, setGrupo] = useState("Todos");
   const [busqueda, setBusqueda] = useState("");
   const [sel, setSel] = useState<{ col: Colaborador; fecha: string } | null>(null);
+  const [editHorario, setEditHorario] = useState<Colaborador | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["asistencia", year, month],
@@ -252,6 +254,7 @@ export function AsistenciaView() {
             cobertura={data.cobertura}
             hoy={hoy}
             onCelda={(col, fecha) => setSel({ col, fecha })}
+            onColaborador={(col) => setEditHorario(col)}
           />
 
           {/* Resumen por colaborador */}
@@ -273,6 +276,17 @@ export function AsistenciaView() {
           eventoExistente={eventoSel}
           onClose={() => setSel(null)}
           onSaved={refresh}
+        />
+      )}
+
+      {editHorario && (
+        <HorarioDialog
+          colaborador={editHorario}
+          onClose={() => setEditHorario(null)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["asistencia", year, month] });
+            setEditHorario(null);
+          }}
         />
       )}
     </div>
