@@ -20,6 +20,7 @@ const LEYENDA: TipoEvento[] = [
   "VACACIONES",
   "INCAPACIDAD",
   "AVISO",
+  "CAPACITACION",
 ];
 
 interface Props {
@@ -51,13 +52,13 @@ export function AsistenciaGrid({
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface">
       {/* Cabecera del calendario + leyenda de colores */}
-      <div className="flex flex-col gap-2.5 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 className="text-base font-semibold text-text-primary">Calendario del mes</h2>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="flex flex-col gap-2.5 border-b border-border px-4 py-3 lg:flex-row lg:items-center">
+        <h2 className="shrink-0 text-base font-semibold text-text-primary">Calendario del mes</h2>
+        <div className="flex flex-1 flex-wrap items-center justify-center gap-x-4 gap-y-2">
           {LEYENDA.map((t) => (
-            <span key={t} className="flex items-center gap-1.5 text-[11px] text-text-muted">
+            <span key={t} className="flex items-center gap-1.5 text-sm text-text-muted">
               <span
-                className={`flex h-4 w-4 items-center justify-center rounded text-[10px] font-semibold ${TIPO_CLASE[t]}`}
+                className={`flex h-5 w-5 items-center justify-center rounded text-xs font-bold ${TIPO_CLASE[t]}`}
               >
                 {TIPO_ABBR[t]}
               </span>
