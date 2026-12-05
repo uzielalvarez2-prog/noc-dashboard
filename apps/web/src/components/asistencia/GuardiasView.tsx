@@ -23,11 +23,25 @@ const MESES_CORTO = [
   "jul", "ago", "sep", "oct", "nov", "dic",
 ];
 const DIAS_CORTO = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+// Orden en que se listan los turnos en el resumen.
+const ORDEN_TURNOS = ["Matutino", "Vespertino", "CECOR"];
+
+function weekdayOf(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
+}
 
 function fmtFecha(key: string): { dia: number; mes: string; weekday: string } {
-  const [y, m, d] = key.split("-").map(Number);
-  const wd = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
-  return { dia: d, mes: MESES_CORTO[m - 1], weekday: DIAS_CORTO[wd] };
+  const wd = weekdayOf(key);
+  const d = Number(key.slice(8, 10));
+  return { dia: d, mes: MESES_CORTO[Number(key.slice(5, 7)) - 1], weekday: DIAS_CORTO[wd] };
+}
+
+/** Horario del turno habitual de un colaborador para la fecha dada ("" = descanso ese día). */
+function horarioDeColEnFecha(col: Colaborador | undefined, key: string): string {
+  if (!col) return "";
+  const wd = weekdayOf(key);
+  return col.horarios?.find((h) => h.dia === wd)?.horario ?? "";
 }
 
 async function fetchGuardias(year: number): Promise<GuardiasResponse> {
@@ -51,6 +65,13 @@ export function GuardiasView({ colaboradores, year }: Props) {
     return m;
   }, [colaboradores]);
 
+  // Colaborador completo por id (para turno y horarios).
+  const colPorId = useMemo(() => {
+    const m = new Map<string, Colaborador>();
+    for (const c of colaboradores) m.set(c.id, c);
+    return m;
+  }, [colaboradores]);
+
   function refresh() {
     qc.invalidateQueries({ queryKey: ["guardias", year] });
   }
@@ -70,33 +91,70 @@ export function GuardiasView({ colaboradores, year }: Props) {
     refresh();
   }
 
-  // Conteo de guardias por colaborador (del año visible).
-  const conteo = useMemo(() => {
-    const m = new Map<string, number>();
+  // Resumen por turno → colaborador, con los festivos que cubre cada quien.
+  const resumenPorTurno = useMemo(() => {
+    // id → { festivos: string[] }
+    const porPersona = new Map<string, string[]>();
     for (const f of data?.festivos ?? []) {
-      for (const g of f.guardias) m.set(g.colaboradorId, (m.get(g.colaboradorId) ?? 0) + 1);
+      for (const g of f.guardias) {
+        const list = porPersona.get(g.colaboradorId) ?? [];
+        list.push(f.nombre);
+        porPersona.set(g.colaboradorId, list);
+      }
     }
-    return [...m.entries()]
-      .map(([id, n]) => ({ id, nombre: nombrePorId.get(id) ?? "(fuera del grupo)", n }))
-      .sort((a, b) => b.n - a.n);
-  }, [data, nombrePorId]);
+
+    // Agrupa por turno (grupo del colaborador).
+    const porTurno = new Map<
+      string,
+      { id: string; nombre: string; festivos: string[] }[]
+    >();
+    for (const [id, festivos] of porPersona) {
+      const col = colPorId.get(id);
+      const turno = col?.grupo || "Sin turno";
+      const nombre = col?.nombre ?? "(fuera del grupo)";
+      const list = porTurno.get(turno) ?? [];
+      list.push({ id, nombre, festivos });
+      porTurno.set(turno, list);
+    }
+
+    // Ordena turnos y, dentro, por más guardias y luego por nombre.
+    const turnos = [...porTurno.keys()].sort((a, b) => {
+      const ia = ORDEN_TURNOS.indexOf(a);
+      const ib = ORDEN_TURNOS.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+    });
+    return turnos.map((turno) => {
+      const personas = (porTurno.get(turno) ?? []).sort(
+        (a, b) => b.festivos.length - a.festivos.length || a.nombre.localeCompare(b.nombre),
+      );
+      const total = personas.reduce((s, p) => s + p.festivos.length, 0);
+      return { turno, total, personas };
+    });
+  }, [data, colPorId]);
+
+  const hayGuardias = resumenPorTurno.some((t) => t.personas.length > 0);
 
   function exportar() {
-    const headers = ["Fecha", "Día", "Festivo", "Tipo", "Colaborador", "Nota"];
+    const headers = ["Fecha", "Día", "Festivo", "Tipo", "Turno", "Colaborador", "Horario", "Nota"];
     const rows: (string | number)[][] = [];
     for (const f of data?.festivos ?? []) {
       const { dia, mes, weekday } = fmtFecha(f.fecha);
-      const tipoTxt = f.tipo === "extra" ? "Semana Santa" : "Ley (Art. 74)";
+      const tipoTxt = f.tipo === "extra" ? "No oficial" : "Ley (Art. 74)";
       if (f.guardias.length === 0) {
-        rows.push([`${dia}-${mes}`, weekday, f.nombre, tipoTxt, "— sin asignar —", ""]);
+        rows.push([`${dia}-${mes}`, weekday, f.nombre, tipoTxt, "", "— sin asignar —", "", ""]);
       } else {
         for (const g of f.guardias) {
+          const col = colPorId.get(g.colaboradorId);
+          const horarioBase = horarioDeColEnFecha(col, f.fecha);
+          const horarioTxt = horarioBase || "Descanso (cubrió guardia)";
           rows.push([
             `${dia}-${mes}`,
             weekday,
             f.nombre,
             tipoTxt,
-            nombrePorId.get(g.colaboradorId) ?? "(fuera del grupo)",
+            col?.grupo ?? "",
+            col?.nombre ?? "(fuera del grupo)",
+            horarioTxt,
             g.nota ?? "",
           ]);
         }
@@ -239,31 +297,52 @@ export function GuardiasView({ colaboradores, year }: Props) {
         })}
       </div>
 
-      {/* Resumen por colaborador */}
+      {/* Resumen por turno → colaborador, con festivos que cubre cada quien */}
       <div className="rounded-lg border border-border bg-surface">
         <div className="border-b border-border px-4 py-3">
           <h3 className="text-sm font-semibold text-text-primary">
-            Guardias por colaborador · {year}
+            Guardias por turno · {year}
           </h3>
         </div>
-        {conteo.length === 0 ? (
+        {!hayGuardias ? (
           <p className="px-4 py-6 text-center text-sm text-text-muted">
             Aún no hay guardias asignadas este año.
           </p>
         ) : (
-          <ul className="divide-y divide-border">
-            {conteo.map((c) => (
-              <li
-                key={c.id}
-                className="flex items-center justify-between px-4 py-2 text-sm"
-              >
-                <span className="text-text-primary">{c.nombre}</span>
-                <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
-                  {c.n} {c.n === 1 ? "guardia" : "guardias"}
-                </span>
-              </li>
+          <div className="divide-y divide-border">
+            {resumenPorTurno.map((t) => (
+              <div key={t.turno} className="px-4 py-3">
+                {/* Encabezado del turno */}
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="text-sm font-semibold uppercase tracking-wide text-accent">
+                    {t.turno}
+                  </span>
+                  <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-muted">
+                    {t.total} {t.total === 1 ? "guardia" : "guardias"}
+                  </span>
+                </div>
+                {/* Personas del turno */}
+                <ul className="space-y-1">
+                  {t.personas.map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex items-start justify-between gap-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-text-primary">{p.nombre}</span>
+                        <span className="ml-2 text-xs text-text-muted">
+                          {p.festivos.join(" · ")}
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                        {p.festivos.length}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
     </div>
