@@ -171,9 +171,9 @@ export function GuardiasView({ colaboradores, year }: Props) {
                     {f.tipo === "extra" && (
                       <span
                         className="rounded-sm bg-warning-dim px-1.5 py-0.5 text-[10px] font-medium text-warning"
-                        title="Semana Santa: costumbre, no es festivo de ley (Art. 74 LFT)"
+                        title="Guardia por costumbre: no es festivo de ley (Art. 74 LFT)"
                       >
-                        Semana Santa
+                        No oficial
                       </span>
                     )}
                   </div>

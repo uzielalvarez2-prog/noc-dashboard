@@ -80,7 +80,9 @@ export function festivosOficiales(year: number): FestivoOficial[] {
     { fecha: fija(year, 5, 1), nombre: "Día del Trabajo", tipo: "ley" },
     { fecha: fija(year, 9, 16), nombre: "Independencia de México", tipo: "ley" },
     { fecha: nthLunes(year, 11, 3), nombre: "Revolución Mexicana", tipo: "ley" },
+    { fecha: fija(year, 12, 24), nombre: "Nochebuena", tipo: "extra" },
     { fecha: fija(year, 12, 25), nombre: "Navidad", tipo: "ley" },
+    { fecha: fija(year, 12, 31), nombre: "Fin de Año", tipo: "extra" },
   ];
 
   // Transmisión del Poder Ejecutivo Federal: cada 6 años (…, 2024, 2030, 2036, …).
