@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { ResumenPanel } from "./ResumenPanel";
 import { EventoDialog } from "./EventoDialog";
 import { AsistenciaGrid } from "./AsistenciaGrid";
+import { GuardiasView } from "./GuardiasView";
 import {
   MESES,
   hoyKey,
@@ -17,6 +18,8 @@ import {
 } from "./types";
 
 const GRUPOS = ["Todos", "Matutino", "Vespertino", "CECOR"];
+// "Guardias" no es un grupo de personas: es un modo de vista aparte (festivos de ley).
+const VISTAS = [...GRUPOS, "Guardias"];
 
 /** Normaliza para buscar sin acentos ni mayúsculas. */
 function norm(s: string): string {
@@ -65,10 +68,17 @@ export function AsistenciaView() {
     setYear(y);
   }
 
+  // "Guardias" no es un grupo de personas: es un modo de vista aparte (festivos de ley).
+  const esVistaGuardias = grupo === "Guardias";
+
   // Lista por turno (base para el panel "Hoy" y la cobertura).
+  // En Guardias no se filtra por turno: se ofrece todo el padrón para asignar.
   const colaboradoresGrupo = useMemo(
-    () => (data?.colaboradores ?? []).filter((c) => grupo === "Todos" || c.grupo === grupo),
-    [data, grupo],
+    () =>
+      (data?.colaboradores ?? []).filter(
+        (c) => esVistaGuardias || grupo === "Todos" || c.grupo === grupo,
+      ),
+    [data, grupo, esVistaGuardias],
   );
 
   // Lista visible en la cuadrícula: turno + búsqueda por nombre.
@@ -160,33 +170,35 @@ export function AsistenciaView() {
           </button>
         </div>
 
-        {/* Buscador de colaborador (centrado) */}
+        {/* Buscador de colaborador (centrado) — oculto en la vista de Guardias */}
         <div className="flex flex-1 justify-center">
-          <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <input
-              type="text"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar colaborador…"
-              aria-label="Buscar colaborador"
-              className="w-full rounded-lg border border-border bg-surface-elevated py-2 pl-9 pr-9 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
-            />
-            {busqueda && (
-              <button
-                onClick={() => setBusqueda("")}
-                aria-label="Limpiar búsqueda"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted transition-colors hover:bg-surface hover:text-text-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          {!esVistaGuardias && (
+            <div className="relative w-full max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar colaborador…"
+                aria-label="Buscar colaborador"
+                className="w-full rounded-lg border border-border bg-surface-elevated py-2 pl-9 pr-9 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+              />
+              {busqueda && (
+                <button
+                  onClick={() => setBusqueda("")}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted transition-colors hover:bg-surface hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Segmentado de turnos */}
+        {/* Segmentado de turnos + Guardias */}
         <div className="flex shrink-0 justify-center gap-1 rounded-lg bg-surface-elevated p-1">
-          {GRUPOS.map((g) => (
+          {VISTAS.map((g) => (
             <button
               key={g}
               onClick={() => setGrupo(g)}
@@ -202,49 +214,56 @@ export function AsistenciaView() {
         </div>
       </div>
 
-      {/* Panel Hoy */}
-      {resumenHoy && (
-        <div className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
-          <HoyCard label="Deben estar hoy" value={resumenHoy.deben} tone="accent" />
-          <HoyCard
-            label="Faltas"
-            value={resumenHoy.faltas.length}
-            tone="critical"
-            names={resumenHoy.faltas}
+      {esVistaGuardias ? (
+        /* Vista de guardias en días festivos (anual) */
+        <GuardiasView colaboradores={colaboradores} year={year} />
+      ) : (
+        <>
+          {/* Panel Hoy */}
+          {resumenHoy && (
+            <div className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+              <HoyCard label="Deben estar hoy" value={resumenHoy.deben} tone="accent" />
+              <HoyCard
+                label="Faltas"
+                value={resumenHoy.faltas.length}
+                tone="critical"
+                names={resumenHoy.faltas}
+              />
+              <HoyCard
+                label="Retardos"
+                value={resumenHoy.retardos.length}
+                tone="warning"
+                names={resumenHoy.retardos}
+              />
+              <HoyCard
+                label="Avisaron"
+                value={resumenHoy.avisos.length}
+                tone="info"
+                names={resumenHoy.avisos}
+              />
+            </div>
+          )}
+
+          {/* Cuadrícula del mes */}
+          <AsistenciaGrid
+            colaboradores={colaboradores}
+            dias={daysInMonth(year, month)}
+            eventosPorCol={eventosPorCol}
+            cobertura={data.cobertura}
+            hoy={hoy}
+            onCelda={(col, fecha) => setSel({ col, fecha })}
           />
-          <HoyCard
-            label="Retardos"
-            value={resumenHoy.retardos.length}
-            tone="warning"
-            names={resumenHoy.retardos}
+
+          {/* Resumen por colaborador */}
+          <ResumenPanel
+            resumen={data.resumen}
+            grupoFiltro={grupo}
+            busqueda={busqueda}
+            year={year}
+            month={month}
           />
-          <HoyCard
-            label="Avisaron"
-            value={resumenHoy.avisos.length}
-            tone="info"
-            names={resumenHoy.avisos}
-          />
-        </div>
+        </>
       )}
-
-      {/* Cuadrícula del mes */}
-      <AsistenciaGrid
-        colaboradores={colaboradores}
-        dias={daysInMonth(year, month)}
-        eventosPorCol={eventosPorCol}
-        cobertura={data.cobertura}
-        hoy={hoy}
-        onCelda={(col, fecha) => setSel({ col, fecha })}
-      />
-
-      {/* Resumen por colaborador */}
-      <ResumenPanel
-        resumen={data.resumen}
-        grupoFiltro={grupo}
-        busqueda={busqueda}
-        year={year}
-        month={month}
-      />
 
       {sel && (
         <EventoDialog

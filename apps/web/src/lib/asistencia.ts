@@ -21,6 +21,7 @@ export const TIPOS_EVENTO = [
   "VACACIONES",
   "INCAPACIDAD",
   "AVISO",
+  "CAPACITACION",
   "CAMBIO_DIA",
   "CAMBIO_HORARIO",
   "NOTA",
@@ -35,6 +36,7 @@ export const TIPO_LABEL: Record<TipoEvento, string> = {
   VACACIONES: "Vacaciones",
   INCAPACIDAD: "Incapacidad",
   AVISO: "Avisó que no llega",
+  CAPACITACION: "Capacitación",
   CAMBIO_DIA: "Cambio de día",
   CAMBIO_HORARIO: "Cambio de horario",
   NOTA: "Evento / nota",
@@ -48,6 +50,7 @@ export const TIPO_ABBR: Record<TipoEvento, string> = {
   VACACIONES: "V",
   INCAPACIDAD: "I",
   AVISO: "A",
+  CAPACITACION: "C",
   CAMBIO_DIA: "⇄",
   CAMBIO_HORARIO: "H",
   NOTA: "•",
@@ -253,14 +256,15 @@ export function cobexturaPorDia(
     for (const col of cols) {
       const evCol = porCol.get(col.id) ?? [];
       const esp = horarioEsperado(col, key, evCol);
-      // No cuenta si hay falta/vacaciones/permiso/incapacidad ese día.
+      // No cuenta si hay falta/vacaciones/permiso/incapacidad/capacitación ese día.
       const ausente = evCol.some(
         (e) =>
           e.fecha === key &&
           (e.tipo === "FALTA" ||
             e.tipo === "VACACIONES" ||
             e.tipo === "PERMISO" ||
-            e.tipo === "INCAPACIDAD"),
+            e.tipo === "INCAPACIDAD" ||
+            e.tipo === "CAPACITACION"),
       );
       if (esp.trabaja && !ausente) n++;
     }

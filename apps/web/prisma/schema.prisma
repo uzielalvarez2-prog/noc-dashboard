@@ -635,6 +635,7 @@ model Colaborador {
   updatedAt DateTime           @updatedAt
   horarios  HorarioBase[]
   eventos   AsistenciaEvento[]
+  guardias  Guardia[]
 
   @@index([grupo])
   @@index([activo])
@@ -654,7 +655,7 @@ model AsistenciaEvento {
   id               String      @id @default(cuid())
   colaboradorId    String
   fecha            DateTime // medianoche del día del evento (zona México)
-  tipo             String // FALTA|RETARDO|PERMISO|VACACIONES|INCAPACIDAD|AVISO|CAMBIO_DIA|CAMBIO_HORARIO|NOTA
+  tipo             String // FALTA|RETARDO|PERMISO|VACACIONES|INCAPACIDAD|AVISO|CAPACITACION|CAMBIO_DIA|CAMBIO_HORARIO|NOTA
   nota             String      @default("")
   fechaRelacionada DateTime? // CAMBIO_DIA: el día permutado
   createdBy        String      @default("")
@@ -662,6 +663,25 @@ model AsistenciaEvento {
   updatedAt        DateTime    @updatedAt
   colaborador      Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
 
+  @@index([fecha])
+  @@index([colaboradorId])
+}
+
+// Guardia — quién cubrió un día festivo oficial (Art. 74 LFT) que por ley es
+// descanso. Los festivos se CALCULAN en código (lib/guardias.ts); aquí solo se
+// guarda la asignación: una fila por (festivo × persona que lo cubrió).
+model Guardia {
+  id            String      @id @default(cuid())
+  fecha         DateTime // el día festivo (medianoche, zona México)
+  nombreFestivo String      @default("") // "Navidad", "Independencia", …
+  colaboradorId String
+  nota          String      @default("")
+  createdBy     String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  colaborador   Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+
+  @@unique([fecha, colaboradorId]) // una persona no cubre dos veces el mismo festivo
   @@index([fecha])
   @@index([colaboradorId])
 }

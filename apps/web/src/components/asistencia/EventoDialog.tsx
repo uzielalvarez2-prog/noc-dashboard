@@ -95,14 +95,14 @@ export function EventoDialog({
           )}
         </div>
 
-        <label className="mb-1 block text-xs font-medium text-text-muted">Tipo de evento</label>
+        <label className="mb-1 block text-sm font-medium text-text-muted">Tipo de evento</label>
         <select
           value={tipo}
           onChange={(e) => setTipo(e.target.value as TipoEvento)}
-          className="mb-3 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary"
+          className="mb-3 w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base text-text-primary"
         >
           {TIPOS_EVENTO.map((t) => (
-            <option key={t} value={t}>
+            <option key={t} value={t} className="text-base">
               {TIPO_LABEL[t]}
             </option>
           ))}
