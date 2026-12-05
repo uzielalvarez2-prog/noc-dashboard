@@ -135,29 +135,26 @@ export function GuardiasView({ colaboradores, year }: Props) {
   const hayGuardias = resumenPorTurno.some((t) => t.personas.length > 0);
 
   function exportar() {
-    const headers = ["Fecha", "Día", "Festivo", "Tipo", "Turno", "Colaborador", "Horario", "Nota"];
+    // Orden pedido: Colaborador · Horario · Turno · Festivo · Día · Fecha · Nota.
+    const headers = ["Colaborador", "Horario", "Turno", "Festivo", "Día", "Fecha", "Nota"];
     const rows: (string | number)[][] = [];
     for (const f of data?.festivos ?? []) {
+      // Solo se exporta lo capturado: festivos sin guardia asignada no se incluyen.
+      if (f.guardias.length === 0) continue;
       const { dia, mes, weekday } = fmtFecha(f.fecha);
-      const tipoTxt = f.tipo === "extra" ? "No oficial" : "Ley (Art. 74)";
-      if (f.guardias.length === 0) {
-        rows.push([`${dia}-${mes}`, weekday, f.nombre, tipoTxt, "", "— sin asignar —", "", ""]);
-      } else {
-        for (const g of f.guardias) {
-          const col = colPorId.get(g.colaboradorId);
-          const horarioBase = horarioDeColEnFecha(col, f.fecha);
-          const horarioTxt = horarioBase || "Descanso (cubrió guardia)";
-          rows.push([
-            `${dia}-${mes}`,
-            weekday,
-            f.nombre,
-            tipoTxt,
-            col?.grupo ?? "",
-            col?.nombre ?? "(fuera del grupo)",
-            horarioTxt,
-            g.nota ?? "",
-          ]);
-        }
+      for (const g of f.guardias) {
+        const col = colPorId.get(g.colaboradorId);
+        const horarioBase = horarioDeColEnFecha(col, f.fecha);
+        const horarioTxt = horarioBase || "Descanso (cubrió guardia)";
+        rows.push([
+          col?.nombre ?? "(fuera del grupo)",
+          horarioTxt,
+          col?.grupo ?? "",
+          f.nombre,
+          weekday,
+          `${dia}-${mes}`,
+          g.nota ?? "",
+        ]);
       }
     }
     downloadXLSX(`Guardias_${year}`, `Guardias ${year}`, headers, rows);
